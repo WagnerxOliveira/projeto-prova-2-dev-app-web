@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cadastro de Pacientes - SUS</title>
+  <style>
+    :root {
+      --primary: #0b5ed7;
+      --primary-dark: #084298;
+      --danger: #dc3545;
+      --danger-dark: #b02a37;
+      --success: #198754;
+      --bg: #f2f5fa;
+      --card: #ffffff;
+      --border: #d5dbe6;
+      --text: #1f2937;
+      --muted: #6b7280;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px 16px;
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    header h1 { margin: 0 0 4px; font-size: 1.6rem; color: var(--primary-dark); }
+    header p  { margin: 0; color: var(--muted); }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, .06);
+    }
+
+    .card h2 { margin: 0 0 16px; font-size: 1.1rem; }
+
+    form {
+      display: grid;
+      grid-template-columns: 1fr 2fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: .85rem; font-weight: 600; }
+
+    input[type="text"] {
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 1rem;
+    }
+    input[type="text"]:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(11, 94, 215, .2);
+    }
+
+    button {
+      padding: 10px 18px;
+      border: none;
+      border-radius: 6px;
+      font-size: .95rem;
+      font-weight: 600;
+      color: #fff;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    .btn-primary { background: var(--primary); }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-success { background: var(--success); }
+    .btn-success:hover { background: #146c43; }
+    .btn-danger { background: var(--danger); padding: 6px 12px; }
+    .btn-danger:hover { background: var(--danger-dark); }
+
+    .message {
+      grid-column: 1 / -1;
+      min-height: 1.2em;
+      font-size: .9rem;
+      color: var(--danger);
+    }
+    .message.ok { color: var(--success); }
+
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    thead th { background: #eaf0fb; font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; }
+    tbody tr:hover { background: #f8fafe; }
+    td.actions, th.actions { text-align: center; width: 120px; }
+    .empty td { text-align: center; color: var(--muted); font-style: italic; }
+
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
+    .counter { color: var(--muted); font-size: .9rem; }
+
+    textarea {
+      width: 100%;
+      min-height: 220px;
+      margin-top: 14px;
+      padding: 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: .9rem;
+      background: #fbfcfe;
+      resize: vertical;
+    }
+
+    @media (max-width: 640px) {
+      form { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Cadastro de Pacientes - SUS</h1>
+      <p>Informe o número do Cartão SUS e o nome do paciente.</p>
+    </header>
+
+    <section class="card">
+      <h2>Novo paciente</h2>
+      <form id="form-paciente" novalidate>
+        <div class="field">
+          <label for="cartao-sus">Cartão SUS</label>
+          <input type="text" id="cartao-sus" inputmode="numeric" maxlength="15"
+                 placeholder="15 dígitos" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="nome">Nome do paciente</label>
+          <input type="text" id="nome" placeholder="Nome completo" autocomplete="off">
+        </div>
+        <button type="submit" class="btn-primary" id="btn-adicionar">Adicionar</button>
+        <div class="message" id="mensagem" role="alert"></div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2>Pacientes cadastrados</h2>
+      <table id="tabela-pacientes">
+        <thead>
+          <tr>
+            <th>Cartão SUS</th>
+            <th>Nome</th>
+            <th class="actions">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="corpo-tabela">
+          <tr class="empty"><td colspan="3">Nenhum paciente cadastrado.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="toolbar">
+        <span class="counter" id="contador">0 paciente(s)</span>
+        <button type="button" class="btn-success" id="btn-gerar-json">Gerar JSON</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>JSON gerado</h2>
+      <textarea id="saida-json" readonly placeholder="Clique em &quot;Gerar JSON&quot; para visualizar os dados aqui."></textarea>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var form       = document.getElementById("form-paciente");
+      var inputSus   = document.getElementById("cartao-sus");
+      var inputNome  = document.getElementById("nome");
+      var mensagem   = document.getElementById("mensagem");
+      var corpo      = document.getElementById("corpo-tabela");
+      var contador   = document.getElementById("contador");
+      var btnJson    = document.getElementById("btn-gerar-json");
+      var saidaJson  = document.getElementById("saida-json");
+
+      function mostrarMensagem(texto, sucesso) {
+        mensagem.textContent = texto;
+        mensagem.className = "message" + (sucesso ? " ok" : "");
+      }
+
+      function linhasPacientes() {
+        return corpo.querySelectorAll("tr[data-sus]");
+      }
+
+      function atualizarEstado() {
+        var total = linhasPacientes().length;
+        contador.textContent = total + " paciente(s)";
+
+        var vazio = corpo.querySelector(".empty");
+        if (total === 0 && !vazio) {
+          var tr = document.createElement("tr");
+          tr.className = "empty";
+          var td = document.createElement("td");
+          td.colSpan = 3;
+          td.textContent = "Nenhum paciente cadastrado.";
+          tr.appendChild(td);
+          corpo.appendChild(tr);
+        } else if (total > 0 && vazio) {
+          vazio.remove();
+        }
+      }
+
+      function cartaoJaExiste(sus) {
+        return Array.prototype.some.call(linhasPacientes(), function (tr) {
+          return tr.getAttribute("data-sus") === sus;
+        });
+      }
+
+      function criarLinha(sus, nome) {
+        var tr = document.createElement("tr");
+        tr.setAttribute("data-sus", sus);
+
+        var tdSus = document.createElement("td");
+        tdSus.textContent = sus;
+
+        var tdNome = document.createElement("td");
+        tdNome.textContent = nome;
+
+        var tdAcao = document.createElement("td");
+        tdAcao.className = "actions";
+
+        var btnRemover = document.createElement("button");
+        btnRemover.type = "button";
+        btnRemover.className = "btn-danger";
+        btnRemover.textContent = "Remover";
+        btnRemover.addEventListener("click", function () {
+          tr.remove();
+          atualizarEstado();
+          mostrarMensagem("Paciente removido.", true);
+        });
+
+        tdAcao.appendChild(btnRemover);
+        tr.appendChild(tdSus);
+        tr.appendChild(tdNome);
+        tr.appendChild(tdAcao);
+        return tr;
+      }
+
+      // Aceita somente dígitos no campo do cartão SUS
+      inputSus.addEventListener("input", function () {
+        inputSus.value = inputSus.value.replace(/\D/g, "");
+      });
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+
+        var sus  = inputSus.value.trim();
+        var nome = inputNome.value.trim().replace(/\s+/g, " ");
+
+        if (!sus || !nome) {
+          mostrarMensagem("Preencha o número do Cartão SUS e o nome do paciente.");
+          (sus ? inputNome : inputSus).focus();
+          return;
+        }
+        if (!/^\d{15}$/.test(sus)) {
+          mostrarMensagem("O Cartão SUS deve conter exatamente 15 dígitos numéricos.");
+          inputSus.focus();
+          return;
+        }
+        if (cartaoJaExiste(sus)) {
+          mostrarMensagem("Já existe um paciente cadastrado com este Cartão SUS.");
+          inputSus.focus();
+          return;
+        }
+
+        var vazio = corpo.querySelector(".empty");
+        if (vazio) { vazio.remove(); }
+
+        corpo.appendChild(criarLinha(sus, nome));
+        atualizarEstado();
+
+        form.reset();
+        inputSus.focus();
+        mostrarMensagem("Paciente adicionado com sucesso.", true);
+      });
+
+      btnJson.addEventListener("click", function () {
+        var pacientes = Array.prototype.map.call(linhasPacientes(), function (tr) {
+          return {
+            cartaoSus: tr.cells[0].textContent,
+            nome: tr.cells[1].textContent
+          };
+        });
+        saidaJson.value = JSON.stringify(pacientes, null, 2);
+      });
+    })();
+  </script>
+</body>
+</html>
