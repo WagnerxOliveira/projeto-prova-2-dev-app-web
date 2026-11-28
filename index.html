@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cadastro de Pacientes - SUS</title>
+  <meta name="description" content="Cadastro de pacientes do SUS com validação do Cartão Nacional de Saúde (CNS), tabela dinâmica e exportação em JSON.">
+  <title>Cadastro de Pacientes SUS</title>
   <style>
     :root {
       --primary: #0b5ed7;
@@ -29,7 +30,7 @@
     }
 
     .container {
-      max-width: 860px;
+      max-width: 920px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -53,23 +54,27 @@
       display: grid;
       grid-template-columns: 1fr 2fr auto;
       gap: 12px;
-      align-items: end;
+      align-items: start;
     }
 
     .field { display: flex; flex-direction: column; gap: 6px; }
     label { font-size: .85rem; font-weight: 600; }
+    .hint { font-size: .75rem; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; }
+    .error { font-size: .78rem; color: var(--danger); min-height: 1.1em; }
 
     input[type="text"] {
       padding: 10px 12px;
       border: 1px solid var(--border);
       border-radius: 6px;
       font-size: 1rem;
+      width: 100%;
     }
     input[type="text"]:focus {
       outline: none;
       border-color: var(--primary);
       box-shadow: 0 0 0 3px rgba(11, 94, 215, .2);
     }
+    input[aria-invalid="true"] { border-color: var(--danger); }
 
     button {
       padding: 10px 18px;
@@ -81,7 +86,7 @@
       cursor: pointer;
       transition: background .15s;
     }
-    .btn-primary { background: var(--primary); }
+    .btn-primary { background: var(--primary); margin-top: 23px; }
     .btn-primary:hover { background: var(--primary-dark); }
     .btn-success { background: var(--success); }
     .btn-success:hover { background: #146c43; }
@@ -96,12 +101,25 @@
     }
     .message.ok { color: var(--success); }
 
+    .table-wrap { overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; }
     th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
-    thead th { background: #eaf0fb; font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; }
+    thead th { background: #eaf0fb; font-size: .85rem; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
     tbody tr:hover { background: #f8fafe; }
+    td.cns { font-variant-numeric: tabular-nums; white-space: nowrap; }
     td.actions, th.actions { text-align: center; width: 120px; }
     .empty td { text-align: center; color: var(--muted); font-style: italic; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: .75rem;
+      font-weight: 600;
+      background: #e7f1ff;
+      color: var(--primary-dark);
+    }
+    .badge.prov { background: #fff3cd; color: #664d03; }
 
     .toolbar { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
     .counter { color: var(--muted); font-size: .9rem; }
@@ -109,7 +127,6 @@
     textarea {
       width: 100%;
       min-height: 220px;
-      margin-top: 14px;
       padding: 12px;
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -119,29 +136,39 @@
       resize: vertical;
     }
 
-    @media (max-width: 640px) {
+    @media (max-width: 700px) {
       form { grid-template-columns: 1fr; }
+      .btn-primary { margin-top: 0; }
     }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>Cadastro de Pacientes - SUS</h1>
-      <p>Informe o número do Cartão SUS e o nome do paciente.</p>
+      <h1>Cadastro de Pacientes SUS</h1>
+      <p>Informe o número do Cartão Nacional de Saúde (Cartão SUS) e o nome do paciente.</p>
     </header>
 
     <section class="card">
       <h2>Novo paciente</h2>
       <form id="form-paciente" novalidate>
         <div class="field">
-          <label for="cartao-sus">Cartão SUS</label>
-          <input type="text" id="cartao-sus" inputmode="numeric" maxlength="15"
-                 placeholder="15 dígitos" autocomplete="off">
+          <label for="cartao-sus">Cartão SUS (CNS)</label>
+          <input type="text" id="cartao-sus" inputmode="numeric" maxlength="18"
+                 placeholder="000 0000 0000 0000" autocomplete="off"
+                 aria-describedby="erro-sus ajuda-sus">
+          <div class="hint" id="ajuda-sus"><span>15 dígitos</span></div>
+          <div class="error" id="erro-sus"></div>
         </div>
         <div class="field">
-          <label for="nome">Nome do paciente</label>
-          <input type="text" id="nome" placeholder="Nome completo" autocomplete="off">
+          <label for="nome">Nome completo do paciente</label>
+          <input type="text" id="nome" maxlength="70" placeholder="Nome e sobrenome"
+                 autocomplete="off" aria-describedby="erro-nome ajuda-nome">
+          <div class="hint" id="ajuda-nome">
+            <span>Nome e sobrenome (apenas letras, espaço, hífen e apóstrofo)</span>
+            <span id="contagem-nome">0/70</span>
+          </div>
+          <div class="error" id="erro-nome"></div>
         </div>
         <button type="submit" class="btn-primary" id="btn-adicionar">Adicionar</button>
         <div class="message" id="mensagem" role="alert"></div>
@@ -150,18 +177,21 @@
 
     <section class="card">
       <h2>Pacientes cadastrados</h2>
-      <table id="tabela-pacientes">
-        <thead>
-          <tr>
-            <th>Cartão SUS</th>
-            <th>Nome</th>
-            <th class="actions">Ações</th>
-          </tr>
-        </thead>
-        <tbody id="corpo-tabela">
-          <tr class="empty"><td colspan="3">Nenhum paciente cadastrado.</td></tr>
-        </tbody>
-      </table>
+      <div class="table-wrap">
+        <table id="tabela-pacientes">
+          <thead>
+            <tr>
+              <th>Cartão SUS</th>
+              <th>Nome</th>
+              <th>Tipo do CNS</th>
+              <th class="actions">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="corpo-tabela">
+            <tr class="empty"><td colspan="4">Nenhum paciente cadastrado.</td></tr>
+          </tbody>
+        </table>
+      </div>
 
       <div class="toolbar">
         <span class="counter" id="contador">0 paciente(s)</span>
@@ -171,7 +201,7 @@
 
     <section class="card">
       <h2>JSON gerado</h2>
-      <textarea id="saida-json" readonly placeholder="Clique em &quot;Gerar JSON&quot; para visualizar os dados aqui."></textarea>
+      <textarea id="saida-json" readonly aria-label="JSON gerado" placeholder="Clique em &quot;Gerar JSON&quot; para visualizar os dados aqui."></textarea>
     </section>
   </div>
 
@@ -179,23 +209,125 @@
     (function () {
       "use strict";
 
-      var form       = document.getElementById("form-paciente");
-      var inputSus   = document.getElementById("cartao-sus");
-      var inputNome  = document.getElementById("nome");
-      var mensagem   = document.getElementById("mensagem");
-      var corpo      = document.getElementById("corpo-tabela");
-      var contador   = document.getElementById("contador");
-      var btnJson    = document.getElementById("btn-gerar-json");
-      var saidaJson  = document.getElementById("saida-json");
+      /* ------------------------------------------------------------------
+       * Regras de negócio
+       *
+       * Cartão SUS = Cartão Nacional de Saúde (CNS), 15 dígitos.
+       *  - Iniciado em 1 ou 2: CNS definitivo (derivado do PIS/PASEP).
+       *  - Iniciado em 7, 8 ou 9: CNS provisório.
+       *  - Qualquer outro dígito inicial é inválido.
+       *  - Validado pelo dígito verificador (algoritmo oficial do DATASUS).
+       *
+       * Nome do usuário (padrão CADSUS): até 70 caracteres.
+       * ------------------------------------------------------------------ */
+      var CNS_TAMANHO = 15;
+      var NOME_MAX = 70;
+      var NOME_MIN = 5;
+      var NOME_REGEX = /^\p{L}+(?:['’-]\p{L}+)*(?: \p{L}+(?:['’-]\p{L}+)*)+$/u;
+
+      function validarCnsDefinitivo(cns) {
+        var pis = cns.substring(0, 11);
+        var soma = 0;
+        for (var i = 0; i < 11; i++) { soma += Number(pis.charAt(i)) * (15 - i); }
+        var dv = 11 - (soma % 11);
+        if (dv === 11) { dv = 0; }
+        var esperado;
+        if (dv === 10) {
+          soma += 2;
+          dv = 11 - (soma % 11);
+          esperado = pis + "001" + dv;
+        } else {
+          esperado = pis + "000" + dv;
+        }
+        return esperado === cns;
+      }
+
+      function validarCnsProvisorio(cns) {
+        var soma = 0;
+        for (var i = 0; i < CNS_TAMANHO; i++) { soma += Number(cns.charAt(i)) * (15 - i); }
+        return soma % 11 === 0;
+      }
+
+      /** Retorna null se válido, ou a mensagem de erro. */
+      function validarCns(cns) {
+        if (!cns) { return "Informe o número do Cartão SUS."; }
+        if (cns.length !== CNS_TAMANHO) {
+          return "O Cartão SUS deve ter " + CNS_TAMANHO + " dígitos (informados: " + cns.length + ").";
+        }
+        if (/^(\d)\1{14}$/.test(cns)) { return "Número de Cartão SUS inválido."; }
+        var primeiro = cns.charAt(0);
+        if (primeiro === "1" || primeiro === "2") {
+          return validarCnsDefinitivo(cns) ? null : "Cartão SUS inválido (dígito verificador não confere).";
+        }
+        if (primeiro === "7" || primeiro === "8" || primeiro === "9") {
+          return validarCnsProvisorio(cns) ? null : "Cartão SUS inválido (dígito verificador não confere).";
+        }
+        return "Cartão SUS inválido: deve iniciar com 1, 2, 7, 8 ou 9.";
+      }
+
+      function tipoCns(cns) {
+        return /^[12]/.test(cns) ? "Definitivo" : "Provisório";
+      }
+
+      function validarNome(nome) {
+        if (!nome) { return "Informe o nome do paciente."; }
+        if (nome.length < NOME_MIN) { return "O nome deve ter ao menos " + NOME_MIN + " caracteres."; }
+        if (nome.length > NOME_MAX) { return "O nome deve ter no máximo " + NOME_MAX + " caracteres."; }
+        if (/\d/.test(nome)) { return "O nome não pode conter números."; }
+        if (!NOME_REGEX.test(nome)) {
+          return "Informe nome e sobrenome usando apenas letras, hífen ou apóstrofo.";
+        }
+        if (/(\p{L})\1\1/iu.test(nome)) {
+          return "O nome contém letras repetidas em sequência inválida.";
+        }
+        return null;
+      }
+
+      /* ------------------------------------------------------------------
+       * Utilidades de formatação
+       * ------------------------------------------------------------------ */
+      function soDigitos(valor) { return valor.replace(/\D/g, "").substring(0, CNS_TAMANHO); }
+
+      function formatarCns(digitos) {
+        return [digitos.substring(0, 3), digitos.substring(3, 7),
+                digitos.substring(7, 11), digitos.substring(11, 15)]
+          .filter(Boolean).join(" ");
+      }
+
+      function normalizarNome(valor) {
+        return valor.replace(/[^\p{L}'’\- ]/gu, "")
+                    .replace(/\s{2,}/g, " ")
+                    .replace(/^\s+/, "")
+                    .substring(0, NOME_MAX);
+      }
+
+      /* ------------------------------------------------------------------
+       * Elementos da página
+       * ------------------------------------------------------------------ */
+      var form        = document.getElementById("form-paciente");
+      var inputSus    = document.getElementById("cartao-sus");
+      var inputNome   = document.getElementById("nome");
+      var erroSus     = document.getElementById("erro-sus");
+      var erroNome    = document.getElementById("erro-nome");
+      var contagem    = document.getElementById("contagem-nome");
+      var mensagem    = document.getElementById("mensagem");
+      var corpo       = document.getElementById("corpo-tabela");
+      var contador    = document.getElementById("contador");
+      var btnJson     = document.getElementById("btn-gerar-json");
+      var saidaJson   = document.getElementById("saida-json");
 
       function mostrarMensagem(texto, sucesso) {
         mensagem.textContent = texto;
         mensagem.className = "message" + (sucesso ? " ok" : "");
       }
 
-      function linhasPacientes() {
-        return corpo.querySelectorAll("tr[data-sus]");
+      function marcarErro(input, alvo, texto) {
+        alvo.textContent = texto || "";
+        if (texto) { input.setAttribute("aria-invalid", "true"); }
+        else { input.removeAttribute("aria-invalid"); }
       }
+
+      function linhasPacientes() { return corpo.querySelectorAll("tr[data-sus]"); }
 
       function atualizarEstado() {
         var total = linhasPacientes().length;
@@ -206,7 +338,7 @@
           var tr = document.createElement("tr");
           tr.className = "empty";
           var td = document.createElement("td");
-          td.colSpan = 3;
+          td.colSpan = 4;
           td.textContent = "Nenhum paciente cadastrado.";
           tr.appendChild(td);
           corpo.appendChild(tr);
@@ -224,16 +356,24 @@
       function criarLinha(sus, nome) {
         var tr = document.createElement("tr");
         tr.setAttribute("data-sus", sus);
+        tr.setAttribute("data-nome", nome);
 
         var tdSus = document.createElement("td");
-        tdSus.textContent = sus;
+        tdSus.className = "cns";
+        tdSus.textContent = formatarCns(sus);
 
         var tdNome = document.createElement("td");
         tdNome.textContent = nome;
 
+        var tdTipo = document.createElement("td");
+        var badge = document.createElement("span");
+        var tipo = tipoCns(sus);
+        badge.className = "badge" + (tipo === "Provisório" ? " prov" : "");
+        badge.textContent = tipo;
+        tdTipo.appendChild(badge);
+
         var tdAcao = document.createElement("td");
         tdAcao.className = "actions";
-
         var btnRemover = document.createElement("button");
         btnRemover.type = "button";
         btnRemover.className = "btn-danger";
@@ -243,37 +383,61 @@
           atualizarEstado();
           mostrarMensagem("Paciente removido.", true);
         });
-
         tdAcao.appendChild(btnRemover);
+
         tr.appendChild(tdSus);
         tr.appendChild(tdNome);
+        tr.appendChild(tdTipo);
         tr.appendChild(tdAcao);
         return tr;
       }
 
-      // Aceita somente dígitos no campo do cartão SUS
+      /* ------------------------------------------------------------------
+       * Eventos
+       * ------------------------------------------------------------------ */
       inputSus.addEventListener("input", function () {
-        inputSus.value = inputSus.value.replace(/\D/g, "");
+        inputSus.value = formatarCns(soDigitos(inputSus.value));
+        marcarErro(inputSus, erroSus, "");
+      });
+
+      inputNome.addEventListener("input", function () {
+        inputNome.value = normalizarNome(inputNome.value);
+        contagem.textContent = inputNome.value.length + "/" + NOME_MAX;
+        marcarErro(inputNome, erroNome, "");
+      });
+
+      inputSus.addEventListener("blur", function () {
+        var digitos = soDigitos(inputSus.value);
+        if (digitos) { marcarErro(inputSus, erroSus, validarCns(digitos)); }
+      });
+
+      inputNome.addEventListener("blur", function () {
+        var nome = inputNome.value.trim();
+        inputNome.value = nome;
+        contagem.textContent = nome.length + "/" + NOME_MAX;
+        if (nome) { marcarErro(inputNome, erroNome, validarNome(nome)); }
       });
 
       form.addEventListener("submit", function (event) {
         event.preventDefault();
 
-        var sus  = inputSus.value.trim();
+        var sus  = soDigitos(inputSus.value);
         var nome = inputNome.value.trim().replace(/\s+/g, " ");
 
-        if (!sus || !nome) {
-          mostrarMensagem("Preencha o número do Cartão SUS e o nome do paciente.");
-          (sus ? inputNome : inputSus).focus();
+        var erroCns  = validarCns(sus);
+        var erroNm   = validarNome(nome);
+        marcarErro(inputSus, erroSus, erroCns);
+        marcarErro(inputNome, erroNome, erroNm);
+
+        if (erroCns || erroNm) {
+          mostrarMensagem("Corrija os campos indicados para continuar.");
+          (erroCns ? inputSus : inputNome).focus();
           return;
         }
-        if (!/^\d{15}$/.test(sus)) {
-          mostrarMensagem("O Cartão SUS deve conter exatamente 15 dígitos numéricos.");
-          inputSus.focus();
-          return;
-        }
+
         if (cartaoJaExiste(sus)) {
-          mostrarMensagem("Já existe um paciente cadastrado com este Cartão SUS.");
+          marcarErro(inputSus, erroSus, "Este Cartão SUS já está cadastrado.");
+          mostrarMensagem("Paciente já cadastrado com este Cartão SUS.");
           inputSus.focus();
           return;
         }
@@ -285,6 +449,7 @@
         atualizarEstado();
 
         form.reset();
+        contagem.textContent = "0/" + NOME_MAX;
         inputSus.focus();
         mostrarMensagem("Paciente adicionado com sucesso.", true);
       });
@@ -292,8 +457,8 @@
       btnJson.addEventListener("click", function () {
         var pacientes = Array.prototype.map.call(linhasPacientes(), function (tr) {
           return {
-            cartaoSus: tr.cells[0].textContent,
-            nome: tr.cells[1].textContent
+            cartaoSus: tr.getAttribute("data-sus"),
+            nome: tr.getAttribute("data-nome")
           };
         });
         saidaJson.value = JSON.stringify(pacientes, null, 2);
