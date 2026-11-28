@@ -39,6 +39,7 @@
 
     header h1 { margin: 0 0 4px; font-size: 1.6rem; color: var(--primary-dark); }
     header p  { margin: 0; color: var(--muted); }
+    header .simulacao { margin-top: 4px; font-size: .8rem; font-style: italic; }
 
     .card {
       background: var(--card);
@@ -147,6 +148,7 @@
     <header>
       <h1>Cadastro de Pacientes SUS</h1>
       <p>Informe o número do Cartão Nacional de Saúde (Cartão SUS) e o nome do paciente.</p>
+      <p class="simulacao">Ambiente de simulação: use números fictícios; nenhuma base oficial é consultada.</p>
     </header>
 
     <section class="card">
@@ -213,10 +215,11 @@
        * Regras de negócio
        *
        * Cartão SUS = Cartão Nacional de Saúde (CNS), 15 dígitos.
-       *  - Iniciado em 1 ou 2: CNS definitivo (derivado do PIS/PASEP).
+       *  - Iniciado em 1 ou 2: CNS definitivo.
        *  - Iniciado em 7, 8 ou 9: CNS provisório.
        *  - Qualquer outro dígito inicial é inválido.
-       *  - Validado pelo dígito verificador (algoritmo oficial do DATASUS).
+       *  - SIMULAÇÃO: o dígito verificador NÃO é validado, para permitir
+       *    o uso de números fictícios (nenhuma base oficial é consultada).
        *
        * Nome do usuário (padrão CADSUS): até 70 caracteres.
        * ------------------------------------------------------------------ */
@@ -225,29 +228,6 @@
       var NOME_MIN = 5;
       var NOME_REGEX = /^\p{L}+(?:['’-]\p{L}+)*(?: \p{L}+(?:['’-]\p{L}+)*)+$/u;
 
-      function validarCnsDefinitivo(cns) {
-        var pis = cns.substring(0, 11);
-        var soma = 0;
-        for (var i = 0; i < 11; i++) { soma += Number(pis.charAt(i)) * (15 - i); }
-        var dv = 11 - (soma % 11);
-        if (dv === 11) { dv = 0; }
-        var esperado;
-        if (dv === 10) {
-          soma += 2;
-          dv = 11 - (soma % 11);
-          esperado = pis + "001" + dv;
-        } else {
-          esperado = pis + "000" + dv;
-        }
-        return esperado === cns;
-      }
-
-      function validarCnsProvisorio(cns) {
-        var soma = 0;
-        for (var i = 0; i < CNS_TAMANHO; i++) { soma += Number(cns.charAt(i)) * (15 - i); }
-        return soma % 11 === 0;
-      }
-
       /** Retorna null se válido, ou a mensagem de erro. */
       function validarCns(cns) {
         if (!cns) { return "Informe o número do Cartão SUS."; }
@@ -255,14 +235,10 @@
           return "O Cartão SUS deve ter " + CNS_TAMANHO + " dígitos (informados: " + cns.length + ").";
         }
         if (/^(\d)\1{14}$/.test(cns)) { return "Número de Cartão SUS inválido."; }
-        var primeiro = cns.charAt(0);
-        if (primeiro === "1" || primeiro === "2") {
-          return validarCnsDefinitivo(cns) ? null : "Cartão SUS inválido (dígito verificador não confere).";
+        if (!/^[12789]/.test(cns)) {
+          return "Cartão SUS inválido: deve iniciar com 1, 2, 7, 8 ou 9.";
         }
-        if (primeiro === "7" || primeiro === "8" || primeiro === "9") {
-          return validarCnsProvisorio(cns) ? null : "Cartão SUS inválido (dígito verificador não confere).";
-        }
-        return "Cartão SUS inválido: deve iniciar com 1, 2, 7, 8 ou 9.";
+        return null;
       }
 
       function tipoCns(cns) {

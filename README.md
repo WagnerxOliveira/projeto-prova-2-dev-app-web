@@ -1,6 +1,6 @@
 ﻿# 🏥 Cadastro de Pacientes SUS
 
-Aplicação web de página única (HTML + CSS + JavaScript puro, sem dependências) para cadastro de pacientes do **Sistema Único de Saúde (SUS)**. Registra o **Cartão Nacional de Saúde (CNS / Cartão SUS)** e o **nome do paciente**, com validações fiéis às regras oficiais, tabela dinâmica, remoção de registros e exportação dos dados em **JSON**.
+Aplicação web de página única (HTML + CSS + JavaScript puro, sem dependências) para cadastro de pacientes do **Sistema Único de Saúde (SUS)**. Registra o **Cartão Nacional de Saúde (CNS / Cartão SUS)** e o **nome do paciente**, com validações fiéis ao formato oficial do CNS (em modo **simulação**), tabela dinâmica, remoção de registros e exportação dos dados em **JSON**.
 
 🌐 **Acesse online:** [https://sus-cadastro-pacientes.vercel.app](https://sus-cadastro-pacientes.vercel.app)
 
@@ -44,8 +44,8 @@ Aplicação web de página única (HTML + CSS + JavaScript puro, sem dependênci
 | Regra | Detalhe |
 | --- | --- |
 | Tamanho | Exatamente **15 dígitos numéricos** (a máscara aceita só números e limita a 15). |
-| Primeiro dígito | `1` ou `2` → CNS **definitivo** (gerado a partir do PIS/PASEP). `7`, `8` ou `9` → CNS **provisório**. Qualquer outro dígito (`0`, `3`, `4`, `5`, `6`) é **inválido**. |
-| Dígito verificador | Validado com o **algoritmo oficial do DATASUS**: <br>• *Definitivo (1/2):* a soma ponderada dos 11 primeiros dígitos (pesos 15 a 5) gera o DV; quando o resto resulta em 10, aplica-se o ajuste `001`. <br>• *Provisório (7/8/9):* a soma ponderada dos 15 dígitos (pesos 15 a 1) deve ser divisível por **11**. |
+| Primeiro dígito | `1` ou `2` → CNS **definitivo**. `7`, `8` ou `9` → CNS **provisório**. Qualquer outro dígito (`0`, `3`, `4`, `5`, `6`) é **inválido**. |
+| Simulação | O **dígito verificador não é validado** e nenhuma base oficial (CADSUS/DATASUS) é consultada. Assim, é possível usar números **fictícios** (ex.: `123 1231 2312 3123`). |
 | Sequências inválidas | Números com todos os dígitos iguais (ex.: `111111111111111`) são rejeitados. |
 | Unicidade | **Não é permitido** cadastrar o mesmo CNS duas vezes. |
 
@@ -129,12 +129,11 @@ Sem pacientes na tabela, o resultado é `[]`.
 
 ## 🧪 Exemplos de Cartão SUS para teste
 
-Números **fictícios**, mas com dígito verificador válido:
+Por ser uma simulação, qualquer número de 15 dígitos que respeite as regras acima é aceito:
 
 | Cartão SUS | Tipo |
 | --- | --- |
-| `123 4567 8901 0000` | Definitivo |
-| `112 3456 7890 0002` | Definitivo |
+| `123 1231 2312 3123` | Definitivo |
 | `234 5678 9012 0004` | Definitivo |
 | `898 0012 3456 7891` | Provisório |
 | `700 0123 4567 8911` | Provisório |
@@ -145,6 +144,7 @@ Números **fictícios**, mas com dígito verificador válido:
 
 - **Tabela como fonte única da verdade:** o JSON é gerado a partir das linhas atuais, então remoções sempre se refletem no resultado, sem estado duplicado.
 - **Segurança (XSS):** dados inseridos via `textContent`/`createElement`, nunca `innerHTML`.
+- **Simulação do CNS:** valida formato, tamanho e classificação (definitivo/provisório) sem checar o dígito verificador; o algoritmo oficial pode ser reativado facilmente caso o projeto evolua para uso real.
 - **Validação em camadas:** filtro na digitação (máscara e caracteres permitidos), validação ao sair do campo e validação final no envio.
 - **Encapsulamento:** script em IIFE com `"use strict"`; funções pequenas e coesas (`validarCns`, `validarNome`, `criarLinha`, ...).
 - **Acessibilidade:** `label` por campo, `aria-invalid`, `aria-describedby`, `role="alert"` e `inputmode="numeric"` para teclado numérico em celulares.
